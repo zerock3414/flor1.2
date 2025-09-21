@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Flor que se dibuja</title>
+  <style>
+    :root{--amarillo:#FFD700;--fondo:#fff8e6}
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{display:flex;align-items:center;justify-content:center;background:var(--fondo);}
+    .card{width:min(720px,92vw);padding:28px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.08);background:white;text-align:center}
+    svg{max-width:90%;height:auto}
+
+    /* dibujo */
+    .draw{fill:transparent;stroke:var(--amarillo);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+    /* línea dibujada: se usa stroke-dasharray animado */
+    .dash{stroke-dasharray:1000;stroke-dashoffset:1000;animation:dash 1s linear forwards}
+    .dash.delay-1{animation-delay:0.1s}
+    .dash.delay-2{animation-delay:0.5s}
+    .dash.delay-3{animation-delay:0.9s}
+    .dash.delay-4{animation-delay:1.3s}
+    .dash.delay-5{animation-delay:1.7s}
+
+    @keyframes dash{to{stroke-dashoffset:0}}
+
+    /* cuando esté relleno, aplicamos relleno suave */
+    .filled{animation:fillIn .6s ease forwards}
+    @keyframes fillIn{from{fill:transparent;opacity:0.0}to{fill:var(--amarillo);opacity:1}}
+
+    .message{font-size:clamp(20px,3.6vw,30px);margin-top:18px;opacity:0;transform:translateY(10px);transition:all .6s ease}
+    .message.show{opacity:1;transform:translateY(0)}
+
+    .controls{margin-top:14px}
+    button{background:var(--amarillo);border:0;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    small{display:block;margin-top:8px;color:#666}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="margin:0 0 10px 0">Una flor para ti 🌼</h2>
+
+    <!-- SVG de la flor: pétalos, centro, tallo y hoja -->
+    <svg viewBox="0 0 400 400" id="flowerSVG" aria-label="Flor animada">
+      <!-- tallo -->
+      <path id="stem" class="draw dash delay-1" d="M200 220 C200 240 200 300 200 360" stroke-width="8"/>
+      <!-- hoja -->
+      <path id="leaf" class="draw dash delay-2" d="M200 270 C170 260 150 240 180 230" stroke-width="6"/>
+
+      <!-- pétalos (dibujados alrededor del centro) -->
+      <path id="petal1" class="draw dash delay-3" d="M200 140 C230 115 270 115 300 140 C270 160 230 160 200 140"/>
+      <path id="petal2" class="draw dash delay-3" d="M260 150 C287 180 287 230 260 260 C235 230 235 180 260 150"/>
+      <path id="petal3" class="draw dash delay-4" d="M200 160 C170 140 120 140 100 170 C130 185 170 185 200 160"/>
+      <path id="petal4" class="draw dash delay-4" d="M140 150 C110 180 110 230 140 260 C165 230 165 180 140 150"/>
+
+      <!-- centro (se va dibujando como círculo) -->
+      <circle id="center" class="draw dash delay-5" cx="200" cy="160" r="24" stroke-width="6"/>
+    </svg>
+
+    <div id="message" class="message">te quiero mucho <strong>muchito</strong> 💛</div>
+
+    <div class="controls">
+      <button id="replay">Volver a dibujar</button>
+      <small>La flor se va dibujando en amarillo. Pulsa para repetir.</small>
+    </div>
+  </div>
+
+  <script>
+    const parts = [
+      document.getElementById('stem'),
+      document.getElementById('leaf'),
+      document.getElementById('petal1'),
+      document.getElementById('petal2'),
+      document.getElementById('petal3'),
+      document.getElementById('petal4'),
+      document.getElementById('center')
+    ];
+
+    // preparar cada path para animación: computar su longitud y asignarla como dasharray
+    parts.forEach(p => {
+      try{
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = len;
+        p.style.strokeDashoffset = len;
+      }catch(e){
+        // algunos elementos como circle funcionan con getTotalLength
+      }
+    });
+
+    // función que reproduce la animación secuencial y aplica relleno al terminar
+    function playAnimation(){
+      // reset
+      parts.forEach((p,i)=>{
+        p.classList.remove('filled');
+        p.style.transition = 'none';
+        // forzar reflow
+        void p.offsetWidth;
+        p.style.strokeDashoffset = p.getTotalLength ? p.getTotalLength() : '';
+        p.classList.add('dash');
+      });
+      document.getElementById('message').classList.remove('show');
+
+      // Vamos a rellenar cada parte unos ms después de su animación (timings basados en delays)
+      // Los delays en CSS son 0.1, 0.5, 0.9, 1.3, 1.7 y duración 1s para el dash. Calculamos tiempos similares.
+      const sequence = [ // [partIndex, timeToFill (ms after start)]
+        [0, 1100],
+        [1, 1500],
+        [2, 1900],
+        [3, 2300],
+        [4, 2700],
+        [5, 3100],
+        [6, 3500]
+      ];
+
+      sequence.forEach(([idx,when])=>{
+        setTimeout(()=>{
+          const el = parts[idx];
+          if(!el) return;
+          el.classList.add('filled');
+          // aseguramos que el trazo siga siendo visible pero con fill también
+          el.style.stroke = getComputedStyle(document.documentElement).getPropertyValue('--amarillo');
+        }, when);
+      });
+
+      // mostrar mensaje al finalizar
+      setTimeout(()=>{
+        document.getElementById('message').classList.add('show');
+      }, 3800);
+    }
+
+    // botón replay
+    document.getElementById('replay').addEventListener('click', playAnimation);
+
+    // autoplay al cargar
+    window.addEventListener('load', ()=>{
+      // pequeño delay para que todo calcule longitudes
+      setTimeout(playAnimation, 250);
+    });
+  </script>
+</body>
+</html>
